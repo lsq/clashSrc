@@ -216,16 +216,16 @@ function createSettingsPageRender({ getLanguage, cache, keys, setLanguageIndex, 
                         }
                     })], 1), viewModel._v(" "), createElement("div", { staticClass: "item" }, [
                         createElement("div", { staticClass: "flex items-center" }, [
-                            createElement("div", [viewModel._v(labels.skipServiceUpdateCheck())]),
+                            createElement("div", [viewModel._v(labels.skipMihomoVerification())]),
                             viewModel._v(" "),
-                            createElement("Info", [viewModel._v(labels.skipServiceUpdateCheckDescribe())])
+                            createElement("Info", [viewModel._v(labels.skipMihomoVerificationDescribe())])
                         ], 1), viewModel._v(" "), createElement("SwitchView", {
                             model: {
-                                value: viewModel.settings.skipServiceUpdateCheck,
+                                value: viewModel.settings.skipMihomoVerification,
                                 callback: function(value) {
-                                    viewModel.$set(viewModel.settings, "skipServiceUpdateCheck", value)
+                                    viewModel.$set(viewModel.settings, "skipMihomoVerification", value)
                                 },
-                                expression: "settings.skipServiceUpdateCheck"
+                                expression: "settings.skipMihomoVerification"
                             }
                     })], 1), viewModel._v(" "), createElement("div", { staticClass: "item" }, [
                     createElement("div", { staticClass: "flex items-center" }, [

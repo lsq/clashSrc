@@ -42,16 +42,20 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target`;
 
-const LINUX_OPENRC_SERVICE = `
-#!/sbin/openrc-run
+const LINUX_OPENRC_SERVICE = `#!/sbin/openrc-run
 name="clash-core-service"
 description="Clash core service created by Clash for Windows"
 command="helperPath"
 command_background=true
-pidfile="/run/\${RC_SVCNAME}.pid"
+pidfile="/run/\\\${RC_SVCNAME}.pid"
+clashLog="\\\${clashLog:-/var/log/\\\${RC_SVCNAME}.log}"
+output_log="\\\${clashLog}"
+error_log="\\\${clashLog}"
+
 depend() {
+    use logger
     need net
-    after firewall
+    after net firewall
 }`;
 
 function createServiceModeManager(dependencies) {
@@ -110,9 +114,9 @@ function createServiceModeManager(dependencies) {
         : platform === "linux" ? createLinuxManager() : createWindowsManager();
     const api = adminActions ? {
         ...localApi,
-        installService: method => adminActions.install(method),
+        installService: (method, options) => adminActions.install(method, options),
         uninstallService: () => adminActions.uninstall(),
-        updateService: () => adminActions.update()
+        updateService: (options) => adminActions.update(options)
     } : localApi;
     return { status: SERVICE_STATUS, statusService, ...api };
 
@@ -166,6 +170,7 @@ function createServiceModeManager(dependencies) {
             manifest.cores = manifest.cores.filter(c => c.name !== name);
             extra = { coreOverrides: { [name]: systemPath } };
         }
+        if (options.skipMihomoVerification) extra = { ...extra, skipCoreVerification: true };
 
         const { file } = prepareCredentials(extra);
         return buildPosixServiceInstall({ platform, path, source, destination, credentialFile: file, manifest, serviceFile, serviceContent });
@@ -189,9 +194,9 @@ function createServiceModeManager(dependencies) {
         // https://deepwiki.com/search/76c51094-70b0-4b3f-bb5a-ba915c0fc5db
         const openrcScript = "/etc/init.d/clash-core-service";
         const unit = "/usr/lib/systemd/system/clash-core-service.service";
+        const hasSystemd = fs.existsSync("/run/systemd/system") && fs.existsSync("/usr/lib/systemd/system");
+        const hasOpenRC = fs.existsSync("/sbin/openrc-run") || fs.existsSync("/etc/init.d");
         const installService = async (_method, options) => {
-            const hasSystemd = fs.existsSync("/run/systemd/system") || fs.existsSync("/usr/lib/systemd/system");
-            const hasOpenRC = fs.existsSync("/sbin/openrc-run") || fs.existsSync("/etc/init.d");
             if (hasSystemd) {
             const command = posixInstallCommand(unit, LINUX_SERVICE.replace("helperPath", installedBinary()), options);
             await elevated(`systemctl stop clash-core-service 2>/dev/null || true; ${command}; systemctl daemon-reload; systemctl enable clash-core-service; systemctl start clash-core-service`);
@@ -239,9 +244,9 @@ function createServiceModeManager(dependencies) {
             return elevated([options.runBefore, body].filter(Boolean).join(" && ")
                 + (options.runAfter ? ` && ${options.runAfter}` : ""));
         };
-        const installService = async (method = 0, { replace = false } = {}) => {
+        const installService = async (method = 0, { replace = false, skipMihomoVerification = false, useSystemMihomo = false } = {}) => {
             const source = sourceDirectory();
-            const { file: credentialFile } = prepareCredentials();
+            const { file: credentialFile } = prepareCredentials({ skipCoreVerification: skipMihomoVerification ?  true  : false, useSystemMihomo: useSystemMihomo ? true : false });
             const manifest = JSON.parse(fs.readFileSync(path.join(source, "core-hashes.json"), "utf8"));
             const common = path.join(source, "../../common");
             const replaceScheduledTask = replace
@@ -362,29 +367,29 @@ function createServiceModeManager(dependencies) {
             || (fs.existsSync(installedScript) && fs.existsSync(installedManifest)
                 && fs.existsSync(installedLauncher));
         return {
-            installService: async (method = 0) => {
+            installService: async (method = 0, options) => {
                 // Reinstall from an inactive old protocol must retire the old
                 // task/service before rotating credentials and starting v2.
                 if (isInstalled()) await uninstallService();
-                await installService(method);
+                await installService(method, options);
             },
             uninstallService,
             needUpdate,
             isInstalled,
-            updateService: async () => {
+            updateService: async (options) => {
                 if (legacyExists()) {
                     await uninstallService();
-                    await installService(0);
+                    await installService(0, options);
                     return;
                 }
                 const method = fs.existsSync(scheduledTaskConfig) || !fs.existsSync(winswBinary) ? 0 : 1;
                 if (method === 0) {
                     await stopWindowsHelper();
-                    await installService(0, { replace: true });
+                    await installService(0, { ...options, replace: true });
                     return;
                 }
                 await uninstallService();
-                await installService(method);
+                await installService(method, options);
             }
         };
 

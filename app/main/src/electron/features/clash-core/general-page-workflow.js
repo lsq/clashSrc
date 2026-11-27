@@ -199,13 +199,13 @@ function createGeneralPageWorkflow({
                         await utilities.showMessageBox({ type: "error", message: labels.serviceAlreadyInstalled() });
                         return;
                     }
-                    await this.applyServiceChange("install", method, { useSystemMihomo: this.settings.useSystemMihomo });
+                    await this.applyServiceChange("install", method, { skipMihomoVerification: this.settings.skipMihomoVerification, useSystemMihomo: this.settings.useSystemMihomo });
                 }
                 if (selection === 1) {
                     await this.applyServiceChange("uninstall");
                 }
                 if (selection === 2) {
-                    await this.applyServiceChange("update", { useSystemMihomo: this.settings.useSystemMihomo });
+                    await this.applyServiceChange("update", { skipMihomoVerification: this.settings.skipMihomoVerification, useSystemMihomo: this.settings.useSystemMihomo });
                 }
             } catch (error) {
                 if (selection === undefined) return;
@@ -303,7 +303,7 @@ function createGeneralPageWorkflow({
                 });
                 try {
                     if (response === 0) {
-                        await this.applyServiceChange(this.serviceNeedUpdate ? "update" : "install", { useSystemMihomo: this.settings.useSystemMihomo });
+                        await this.applyServiceChange(this.serviceNeedUpdate ? "update" : "install", { skipMihomoVerification: this.settings.skipMihomoVerification, useSystemMihomo: this.settings.useSystemMihomo });
                     }
                 } catch (error) {
                     const [selection] = await this.$select({
@@ -607,7 +607,7 @@ function createGeneralPageWorkflow({
     function beforeRouteEnter(_to, _from, next) {
         next(async vm => {
             vm.version = `v${await electron.ipcRenderer.invoke("app", "getVersion")}`;
-            vm.serviceNeedUpdate = this.settings.skipServiceUpdateCheck ? false : await service.needUpdate();
+            vm.serviceNeedUpdate = (vm.settings.skipMihomoVerification || vm.settings.useSystemMihomo) ? false : await service.needUpdate();
             vm.setupComponent();
             schedule(vm.setupSwitches, 1);
         });
